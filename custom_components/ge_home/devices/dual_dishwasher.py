@@ -1,6 +1,6 @@
 import logging
 
-from gehomesdk import ErdApplianceType, ErdCode, ErdRemoteCommand
+from gehomesdk import DishDrawer, ErdApplianceType, ErdCode, ErdRemoteCommand
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.entity import Entity
 
@@ -12,6 +12,7 @@ from ..entities import (
     GeErdPropertySensor,
     GeErdSensor,
 )
+from ..entities.dishwasher.ge_dishdrawer_controls import build_dishdrawer_controls
 from .base import ApplianceApi
 from .dishwasher import build_dishwasher_drawer_entities
 
@@ -84,6 +85,12 @@ class DualDishwasherApi(ApplianceApi):
                     GeDishwasherCommandButton(self, ErdCode.DISHWASHER_UPPER_REMOTE_START_COMMAND, ErdRemoteCommand.CANCEL, erd_override="upper_remote_command")
                 ]
             )
+
+        if self.is_fisher_paykel and self.model_number == "DDD195US":
+            if self.has_erd_code(ErdCode.DISHWASHER_USER_SETTING) and self.has_erd_code(ErdCode.DISHWASHER_UNKNOWN_3086):
+                lower_entities.extend(build_dishdrawer_controls(self, DishDrawer.LOWER))
+            if self.has_erd_code(ErdCode.DISHWASHER_UPPER_USER_SETTING) and self.has_erd_code(ErdCode.DISHWASHER_UPPER_UNKNOWN_3222):
+                upper_entities.extend(build_dishdrawer_controls(self, DishDrawer.UPPER))
 
         entities = base_entities + lower_entities + upper_entities
         return entities

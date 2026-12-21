@@ -1,10 +1,20 @@
 """Offline unit tests for device API mapping and model quirks (#497)."""
 
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
-from gehomesdk import ErdApplianceType, ErdBrand, ErdCode, ErdCodeType
+from gehomesdk import (
+    DishDrawerModifier,
+    DishDrawerProgram,
+    ErdApplianceType,
+    ErdBrand,
+    ErdCode,
+    ErdCodeType,
+    ErdUserSetting,
+    UserSetting,
+)
 from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.ge_home.devices import (
     DishwasherApi,
@@ -12,6 +22,10 @@ from custom_components.ge_home.devices import (
     get_appliance_api_type,
 )
 from custom_components.ge_home.entities import GeDishDrawerRunStateSensor
+from custom_components.ge_home.entities.dishwasher.ge_dishdrawer_controls import (
+    GeDishDrawerSaveButton,
+    GeDishDrawerSelect,
+)
 
 
 def _make_fp_dishwasher_api(model_number: str = "DDS196US") -> DishwasherApi:
@@ -110,6 +124,119 @@ class TestDualDishwasherSingleDrawerQuirk(unittest.TestCase):
             ["Idle", "Running", "Paused", "Cycle Ending"],
             run_state_sensors[0].options,
         )
+
+
+class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
+    """Controls are confined to the observed model and available registers."""
+
+    def make_api(self, model: str, known: set[ErdCodeType]) -> DualDishwasherApi:
+        api = _make_fp_dishwasher_api(model)
+        api.appliance.known_properties = known
+        get_value = api.appliance.get_erd_value.side_effect
+        api.appliance.get_erd_value.side_effect = lambda code: (
+            ErdUserSetting(wifi_enabled=UserSetting.ENABLE)
+            if code in (ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UPPER_USER_SETTING)
+            and code in known else 0 if code in known else get_value(code)
+        )
+        return DualDishwasherApi(api.coordinator, api.appliance)
+
+    def test_model_and_register_scope(self) -> None:
+        known = {
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+        }
+        api = self.make_api("DDD195US", known)
+        controls = [
+            entity for entity in api.get_all_entities()
+            if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
+        ]
+        self.assertEqual(8, len(controls))
+        self.assertEqual(8, len({entity.unique_id for entity in controls}))
+        self.assertFalse(any(
+            isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
+            for entity in self.make_api("DDD196US", known).get_all_entities()
+        ))
+        controls = [
+            entity for entity in self.make_api("DDD195US", set()).get_all_entities()
+            if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
+        ]
+        self.assertEqual([], controls)
+
+    async def test_selects_stage_without_writes_and_save_requires_all_fields(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
+        })
+        entities = api.get_all_entities()
+        selects = {
+            entity._field: entity for entity in entities if isinstance(entity, GeDishDrawerSelect)
+        }
+        save = next(entity for entity in entities if isinstance(entity, GeDishDrawerSaveButton))
+        program, modifier, delay = selects["program"], selects["modifier"], selects["delay"]
+        save._stage.controller.apply = AsyncMock()
+        self.assertFalse(save.available)
+        with self.assertRaises(ServiceValidationError):
+            await save.async_press()
+        await program.async_select_option("Medium")
+        await modifier.async_select_option("Extra Dry")
+        self.assertFalse(save.available)
+        await delay.async_select_option("1 hour")
+        self.assertTrue(save.available)
+        save._stage.controller.apply.assert_not_awaited()
+        await save.async_press()
+        save._stage.controller.apply.assert_awaited_once_with(
+            DishDrawerProgram.MEDIUM, DishDrawerModifier.EXTRA_DRY, 1
+        )
+        self.assertFalse(save.available)
+        with self.assertRaises(ServiceValidationError):
+            await program.async_select_option("Fast")
+
+    async def test_remote_off_blocks_selection_and_save(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+        })
+        entities = api.get_all_entities()
+        select = next(entity for entity in entities if isinstance(entity, GeDishDrawerSelect))
+        save = next(entity for entity in entities if isinstance(entity, GeDishDrawerSaveButton))
+        api.appliance.get_erd_value.return_value = ErdUserSetting(wifi_enabled=UserSetting.DISABLE)
+        api.appliance.get_erd_value.side_effect = None
+        self.assertFalse(select.available)
+        self.assertFalse(save.available)
+        with self.assertRaises(ServiceValidationError):
+            await select.async_select_option("Heavy")
+        with self.assertRaises(ServiceValidationError):
+            await save.async_press()
+
+    async def test_remote_disabling_clears_previous_selections(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+        })
+        entities = api.get_all_entities()
+        select = next(entity for entity in entities if isinstance(entity, GeDishDrawerSelect))
+        await select.async_select_option("Heavy")
+        self.assertEqual("Heavy", select.current_option)
+        api.appliance.get_erd_value.side_effect = None
+        api.appliance.get_erd_value.return_value = ErdUserSetting(wifi_enabled=UserSetting.DISABLE)
+        self.assertFalse(select.available)
+        api.appliance.get_erd_value.return_value = ErdUserSetting(wifi_enabled=UserSetting.ENABLE)
+        self.assertTrue(select.available)
+        self.assertIsNone(select.current_option)
+
+    async def test_partial_save_error_clears_staged_values(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+        })
+        entities = api.get_all_entities()
+        selects = {
+            entity._field: entity for entity in entities if isinstance(entity, GeDishDrawerSelect)
+        }
+        save = next(entity for entity in entities if isinstance(entity, GeDishDrawerSaveButton))
+        await selects["program"].async_select_option("Heavy")
+        await selects["modifier"].async_select_option("Sanitize")
+        await selects["delay"].async_select_option("No delay")
+        save._stage.controller.apply = AsyncMock(side_effect=RuntimeError("partially applied"))
+        with self.assertRaisesRegex(HomeAssistantError, "partially applied"):
+            await save.async_press()
+        self.assertFalse(save.available)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,31 @@
 
 This repository builds on [simbaja/ha_gehome](https://github.com/simbaja/ha_gehome).
 
-**Work in progress:** DishDrawer controls are not yet implemented. Do not switch
-an existing installation to this repository until the custom integration is
-ready and a safe migration procedure has been verified.
+**Work in progress:** Controls have not been tested through Home Assistant and
+a safe HACS migration procedure remains unverified. Do not switch an existing
+installation yet.
+
+The experimental DDD195US controls cover both drawers. Enable Remote on the
+drawer, select a program (Heavy or Medium), modifier (None, Extra Dry or
+Sanitize), and delay (none, one or two hours), then press Save. Selections are
+staged locally; selecting a field does not write to the appliance. Save sends
+the program, modifier, and delay in order because changing the program can
+clear the modifier. Setting a delay can arm the appliance immediately. No new
+start command or automation is included. An unrecognized modifier cannot be
+cleared by these controls; use the official app for unlisted settings.
+
+Upper-drawer Medium, Extra Dry and a one-hour delay were written in a controlled
+test. The user reports that the lower mappings have also been verified; this
+implementation has not independently tested lower-drawer writes. Two-hour
+delay was observed in Home Assistant history, not tested as a write.
+
+The custom integration uses a commit-pinned
+[SDK fork](https://github.com/tylermsellers/gehome/tree/dishdrawer-controls)
+for typed controls and response-correlated state reads. Cloud state can lag,
+and the three writes are not atomic against changes made on the appliance or
+in another app. A failed Save may have applied some settings; check the
+appliance before retrying. Actual wash start after the observed countdown has
+not been verified.
 
 # GE Home Appliances (SmartHQ)
 
