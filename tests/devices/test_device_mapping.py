@@ -150,8 +150,9 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
             entity for entity in api.get_all_entities()
             if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
         ]
-        self.assertEqual(8, len(controls))
-        self.assertEqual(8, len({entity.unique_id for entity in controls}))
+        self.assertEqual(4, len(controls))
+        self.assertEqual(4, len({entity.unique_id for entity in controls}))
+        self.assertTrue(all("_upper_" in entity.unique_id for entity in controls))
         self.assertFalse(any(
             isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
             for entity in self.make_api("DDD196US", known).get_all_entities()
@@ -192,7 +193,7 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
 
     async def test_remote_off_blocks_selection_and_save(self) -> None:
         api = self.make_api("DDD195US", {
-            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
         })
         entities = api.get_all_entities()
         select = next(entity for entity in entities if isinstance(entity, GeDishDrawerSelect))
@@ -208,7 +209,7 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
 
     async def test_remote_disabling_clears_previous_selections(self) -> None:
         api = self.make_api("DDD195US", {
-            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
         })
         entities = api.get_all_entities()
         select = next(entity for entity in entities if isinstance(entity, GeDishDrawerSelect))
@@ -223,7 +224,7 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
 
     async def test_partial_save_error_clears_staged_values(self) -> None:
         api = self.make_api("DDD195US", {
-            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
         })
         entities = api.get_all_entities()
         selects = {

@@ -3,12 +3,13 @@
 This repository builds on [simbaja/ha_gehome](https://github.com/simbaja/ha_gehome).
 
 **Work in progress:** Controls have not been tested through Home Assistant and
-a safe HACS migration procedure remains unverified. Do not switch an existing
-installation yet.
+a safe Marketplace or HACS migration procedure remains unverified. Do not
+switch an existing installation yet.
 
-The experimental DDD195US controls cover both drawers. Enable Remote on the
-drawer, select a program (Heavy or Medium), modifier (None, Extra Dry or
-Sanitize), and delay (none, one or two hours), then press Save. Selections are
+The experimental DDD195US controls currently cover only the upper drawer.
+Enable Remote on the drawer, select a program (Heavy or Medium), modifier
+(None, Extra Dry or Sanitize), and delay (none, one or two hours), then press
+Save. Selections are
 staged locally; selecting a field does not write to the appliance. Save sends
 the program, modifier, and delay in order because changing the program can
 clear the modifier. Setting a delay can arm the appliance immediately. No new
@@ -16,9 +17,10 @@ start command or automation is included. An unrecognized modifier cannot be
 cleared by these controls; use the official app for unlisted settings.
 
 Upper-drawer Medium, Extra Dry and a one-hour delay were written in a controlled
-test. The user reports that the lower mappings have also been verified; this
-implementation has not independently tested lower-drawer writes. Two-hour
-delay was observed in Home Assistant history, not tested as a write.
+test. The user reports the lower mappings have also been verified, but this
+implementation has not independently tested lower-drawer writes. Lower-drawer
+controls are therefore disabled pending verification. Two-hour delay was
+observed in Home Assistant history, not tested as a write.
 
 The custom integration uses a commit-pinned
 [SDK fork](https://github.com/tylermsellers/gehome/tree/dishdrawer-controls)
@@ -62,11 +64,12 @@ See [Supported Devices & Functions](docs/supported_devices.md) for the full per-
 
 ## Installation
 
-### HACS (Recommended)
+### Marketplace or HACS
 
-1. Follow the HACS custom repository instructions at [hacs.xyz](https://hacs.xyz/docs/faq/custom_repositories/).
-2. Add `https://github.com/simbaja/ha_gehome` as an **Integration** repository and install **GE Home (SmartHQ)**.
-3. Restart Home Assistant.
+This experimental repository is `https://github.com/tylermsellers/Fisher-Paykal-GE-Home`.
+Its integration domain is `ge_home`, the same as upstream. Do not install it
+alongside an existing source: Marketplace prevents two repositories from
+owning the same domain, and a safe migration has not yet been established.
 
 ### Manual
 

@@ -87,8 +87,6 @@ class DualDishwasherApi(ApplianceApi):
             )
 
         if self.is_fisher_paykel and self.model_number == "DDD195US":
-            if self.has_erd_code(ErdCode.DISHWASHER_USER_SETTING) and self.has_erd_code(ErdCode.DISHWASHER_UNKNOWN_3086):
-                lower_entities.extend(build_dishdrawer_controls(self, DishDrawer.LOWER))
             if self.has_erd_code(ErdCode.DISHWASHER_UPPER_USER_SETTING) and self.has_erd_code(ErdCode.DISHWASHER_UPPER_UNKNOWN_3222):
                 upper_entities.extend(build_dishdrawer_controls(self, DishDrawer.UPPER))
 
