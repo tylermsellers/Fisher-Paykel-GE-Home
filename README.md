@@ -6,8 +6,8 @@ This repository builds on [simbaja/ha_gehome](https://github.com/simbaja/ha_geho
 a safe Marketplace or HACS migration procedure remains unverified. Do not
 switch an existing installation yet.
 
-The experimental DDD195US controls currently cover only the upper drawer.
-Enable Remote on the drawer, select a program (Heavy or Medium), modifier
+The experimental DDD195US controls cover both drawers. Enable Remote on the
+drawer, select a program (Heavy or Medium), modifier
 (None, Extra Dry or Sanitize), and delay (none, one or two hours), then press
 Save. Selections are
 staged locally; selecting a field does not write to the appliance. Save sends
@@ -18,9 +18,9 @@ cleared by these controls; use the official app for unlisted settings.
 
 Upper-drawer Medium, Extra Dry and a one-hour delay were written in a controlled
 test. The user reports the lower mappings have also been verified, but this
-implementation has not independently tested lower-drawer writes. Lower-drawer
-controls are therefore disabled pending verification. Two-hour delay was
-observed in Home Assistant history, not tested as a write.
+implementation has not independently tested lower-drawer writes, so those
+controls remain experimental. Two-hour delay was observed in Home Assistant
+history, not tested as a write.
 
 The custom integration uses a commit-pinned
 [SDK fork](https://github.com/tylermsellers/gehome/tree/dishdrawer-controls)

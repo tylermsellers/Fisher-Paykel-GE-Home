@@ -1,9 +1,10 @@
 """Offline unit tests for device API mapping and model quirks (#497)."""
 
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from gehomesdk import (
+    DishDrawerController,
     DishDrawerModifier,
     DishDrawerProgram,
     ErdApplianceType,
@@ -150,9 +151,10 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
             entity for entity in api.get_all_entities()
             if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
         ]
-        self.assertEqual(4, len(controls))
-        self.assertEqual(4, len({entity.unique_id for entity in controls}))
-        self.assertTrue(all("_upper_" in entity.unique_id for entity in controls))
+        self.assertEqual(8, len(controls))
+        self.assertEqual(8, len({entity.unique_id for entity in controls}))
+        self.assertEqual(4, sum("_upper_" in entity.unique_id for entity in controls))
+        self.assertEqual(4, sum("_lower_" in entity.unique_id for entity in controls))
         self.assertFalse(any(
             isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
             for entity in self.make_api("DDD196US", known).get_all_entities()
@@ -162,6 +164,70 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
             if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
         ]
         self.assertEqual([], controls)
+        lower_only: set[ErdCodeType] = {
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+        }
+        controls = [
+            entity for entity in self.make_api("DDD195US", lower_only).get_all_entities()
+            if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
+        ]
+        self.assertEqual(4, len(controls))
+        self.assertTrue(all("_lower_" in entity.unique_id for entity in controls))
+        controls = [
+            entity for entity in self.make_api(
+                "DDD195US", {ErdCode.DISHWASHER_USER_SETTING}
+            ).get_all_entities()
+            if isinstance(entity, (GeDishDrawerSelect, GeDishDrawerSaveButton))
+        ]
+        self.assertEqual([], controls)
+
+    async def test_lower_controls_stage_independently_and_require_lower_remote(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
+        })
+        entities = api.get_all_entities()
+        selects = {
+            field: next(
+                entity for entity in entities
+                if isinstance(entity, GeDishDrawerSelect)
+                and entity.unique_id.endswith(f"_lower_{field}")
+            )
+            for field in ("program", "modifier", "delay")
+        }
+        lower_save = next(
+            entity for entity in entities
+            if isinstance(entity, GeDishDrawerSaveButton) and "_lower_" in entity.unique_id
+        )
+        upper_save = next(
+            entity for entity in entities
+            if isinstance(entity, GeDishDrawerSaveButton) and "_upper_" in entity.unique_id
+        )
+
+        def lower_remote_off(code: ErdCodeType) -> ErdUserSetting:
+            return ErdUserSetting(
+                wifi_enabled=UserSetting.DISABLE if code == ErdCode.DISHWASHER_USER_SETTING
+                else UserSetting.ENABLE
+            )
+
+        with patch.object(DishDrawerController, "apply", new_callable=AsyncMock) as apply:
+            await selects["program"].async_select_option("Medium")
+            await selects["modifier"].async_select_option("Extra Dry")
+            await selects["delay"].async_select_option("1 hour")
+            self.assertTrue(lower_save.available)
+            self.assertFalse(upper_save.available)
+            with patch.object(api.appliance, "get_erd_value", side_effect=lower_remote_off):
+                with self.assertRaises(ServiceValidationError):
+                    await lower_save.async_press()
+            apply.assert_not_awaited()
+            self.assertFalse(lower_save.available)
+            await selects["program"].async_select_option("Medium")
+            await selects["modifier"].async_select_option("Extra Dry")
+            await selects["delay"].async_select_option("1 hour")
+            await lower_save.async_press()
+            apply.assert_awaited_once_with(
+                DishDrawerProgram.MEDIUM, DishDrawerModifier.EXTRA_DRY, 1
+            )
 
     async def test_selects_stage_without_writes_and_save_requires_all_fields(self) -> None:
         api = self.make_api("DDD195US", {
