@@ -19,11 +19,32 @@ from ..common.ge_erd_button import GeErdButton
 from ..common.ge_erd_select import GeErdSelect
 from ..common.options_converter import OptionsConverter
 
-_PROGRAMS = {"Heavy": DishDrawerProgram.HEAVY, "Medium": DishDrawerProgram.MEDIUM}
+_PROGRAMS = {
+    "Heavy": DishDrawerProgram.HEAVY,
+    "Medium": DishDrawerProgram.MEDIUM,
+    "Eco": DishDrawerProgram.ECO,
+    "Fast": DishDrawerProgram.FAST,
+    "Delicate": DishDrawerProgram.DELICATE,
+    "Rinse": DishDrawerProgram.RINSE,
+}
 _MODIFIERS = {
     "None": DishDrawerModifier.NONE,
-    "Extra Dry": DishDrawerModifier.EXTRA_DRY,
+    "Quick": DishDrawerModifier.QUICK,
     "Sanitize": DishDrawerModifier.SANITIZE,
+    "Extra Dry": DishDrawerModifier.EXTRA_DRY,
+}
+_ALL_MODIFIERS = frozenset(_MODIFIERS.values())
+_NO_MODIFIER = frozenset({DishDrawerModifier.NONE})
+# DDD195US compatibility was supplied by the appliance owner.
+_COMPATIBLE_MODIFIERS = {
+    DishDrawerProgram.HEAVY: _ALL_MODIFIERS,
+    DishDrawerProgram.MEDIUM: _ALL_MODIFIERS,
+    DishDrawerProgram.ECO: _NO_MODIFIER,
+    DishDrawerProgram.FAST: frozenset({DishDrawerModifier.NONE, DishDrawerModifier.EXTRA_DRY}),
+    DishDrawerProgram.DELICATE: frozenset(
+        {DishDrawerModifier.NONE, DishDrawerModifier.QUICK, DishDrawerModifier.EXTRA_DRY}
+    ),
+    DishDrawerProgram.RINSE: _NO_MODIFIER,
 }
 _DELAYS = {"No delay": 0, "1 hour": 1, **{f"{hours} hours": hours for hours in range(2, 13)}}
 
@@ -73,7 +94,11 @@ class DishDrawerStage:
 
     @property
     def complete(self) -> bool:
-        return self.program is not None and self.modifier is not None and self.delay is not None
+        return (
+            self.program is not None
+            and self.modifier in _COMPATIBLE_MODIFIERS[self.program]
+            and self.delay is not None
+        )
 
     def clear(self) -> None:
         self.program = None
@@ -111,12 +136,24 @@ class GeDishDrawerSelect(GeErdSelect):
     def current_option(self) -> str | None:
         return self._converter.to_option_string(getattr(self._stage, self._field))
 
+    @property
+    def options(self) -> list[str]:  # pyright: ignore[reportIncompatibleVariableOverride]
+        if self._field == "modifier":
+            program = self._stage.program
+            allowed = _COMPATIBLE_MODIFIERS[program] if program is not None else _NO_MODIFIER
+            return [name for name, value in _MODIFIERS.items() if value in allowed]
+        return self._converter.options
+
     async def async_select_option(self, option: str) -> None:
         if not self.available:
             raise ServiceValidationError("Enable Remote on this drawer before selecting settings")
         if option not in self.options:
             raise ServiceValidationError(f"Unsupported option {option!r}")
         setattr(self._stage, self._field, self._converter.from_option_string(option))
+        if self._field == "program":
+            program = self._stage.program
+            if program is None or self._stage.modifier not in _COMPATIBLE_MODIFIERS[program]:
+                self._stage.modifier = None
         self._stage.notify()
 
 
@@ -142,8 +179,13 @@ class GeDishDrawerSaveButton(GeErdButton):
         if not stage.available:
             raise ServiceValidationError("Enable Remote on this drawer before saving")
         program, modifier, delay = stage.program, stage.modifier, stage.delay
-        if program is None or modifier is None or delay is None:
-            raise ServiceValidationError("Select a program, modifier, and delay before saving")
+        if (
+            program is None
+            or modifier is None
+            or modifier not in _COMPATIBLE_MODIFIERS[program]
+            or delay is None
+        ):
+            raise ServiceValidationError("Select a compatible program, modifier, and delay")
         stage.busy = True
         stage.notify()
         stage.controller.appliance = self.appliance

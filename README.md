@@ -2,26 +2,36 @@
 
 This repository builds on [simbaja/ha_gehome](https://github.com/simbaja/ha_gehome).
 
-**Work in progress:** Controls have not been tested through Home Assistant and
-a safe Marketplace or HACS migration procedure remains unverified. Do not
-switch an existing installation yet.
+The DDD195US controls cover both drawers. Enable Remote on the drawer, select a
+program, a compatible modifier, and a delay (none or one to twelve hours), then
+press Save. The available modifiers depend on the selected program:
 
-The experimental DDD195US controls cover both drawers. Enable Remote on the
-drawer, select a program (Heavy or Medium), modifier
-(None, Extra Dry or Sanitize), and delay (none or one to twelve hours), then press
-Save. Selections are
-staged locally; selecting a field does not write to the appliance. Save sends
+| Program | Modifiers |
+| --- | --- |
+| Heavy | None, Quick, Sanitize, Extra Dry |
+| Medium | None, Quick, Sanitize, Extra Dry |
+| Eco | None |
+| Fast | None, Extra Dry |
+| Delicate | None, Quick, Extra Dry |
+| Rinse | None |
+
+This compatibility matrix was supplied by the DDD195US owner. Register
+encodings are based on [@r888888888's DDD196US research](https://github.com/simbaja/ha_gehome/pull/544)
+and do not independently establish every DDD195US setting. Incompatible
+selections are cleared when the program changes and rejected on Save.
+Selections are staged locally; selecting a field does not write to the appliance. Save sends
 the program, modifier, and delay in order because changing the program can
 clear the modifier. Setting a delay can arm the appliance immediately. No new
-start command or automation is included. An unrecognized modifier cannot be
-cleared by these controls; use the official app for unlisted settings.
+start command or automation is included. Ambiguous combinations of modifier
+bits are rejected; unrelated bits are preserved.
 
-Upper-drawer Medium, Extra Dry and a one-hour delay were written in a controlled
-test. The user reports the lower mappings have also been verified, but this
-implementation has not independently tested lower-drawer writes, so those
-controls remain experimental. Two-hour delay was observed in Home Assistant
-history, not tested as a write. The user reports SmartHQ supports up to twelve
-hours; delay writes above one hour have not been independently tested by this fork.
+Upper-drawer Heavy and Medium, and Sanitize and Extra Dry, were observed in
+readback. Medium, Extra Dry and a one-hour delay were written in a controlled
+test. The other new settings have not been independently tested on this model.
+The user reports both drawers work with these settings. A seven-hour lower
+delay was observed counting down in Home Assistant. The user reports SmartHQ
+supports up to twelve hours; longer delays have not all been independently
+tested by this fork.
 
 The custom integration uses a commit-pinned
 [SDK fork](https://github.com/tylermsellers/gehome/tree/dishdrawer-controls)

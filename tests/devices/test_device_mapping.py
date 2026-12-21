@@ -255,7 +255,63 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
         )
         self.assertFalse(save.available)
         with self.assertRaises(ServiceValidationError):
-            await program.async_select_option("Fast")
+            await program.async_select_option("Unsupported")
+
+    async def test_cycle_options_are_scoped_and_revalidated_for_both_drawers(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_USER_SETTING, ErdCode.DISHWASHER_UNKNOWN_3086,
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
+        })
+        entities = api.get_all_entities()
+        matrix = {
+            "Heavy": ["None", "Quick", "Sanitize", "Extra Dry"],
+            "Medium": ["None", "Quick", "Sanitize", "Extra Dry"],
+            "Eco": ["None"],
+            "Fast": ["None", "Extra Dry"],
+            "Delicate": ["None", "Quick", "Extra Dry"],
+            "Rinse": ["None"],
+        }
+        for drawer in ("upper", "lower"):
+            selects = {
+                field: next(
+                    entity for entity in entities
+                    if isinstance(entity, GeDishDrawerSelect)
+                    and entity.unique_id.endswith(f"_{drawer}_{field}")
+                )
+                for field in ("program", "modifier", "delay")
+            }
+            save = next(
+                entity for entity in entities
+                if isinstance(entity, GeDishDrawerSaveButton)
+                and entity.unique_id.endswith(f"_{drawer}_save_settings")
+            )
+            program, modifier, delay = selects["program"], selects["modifier"], selects["delay"]
+            self.assertEqual(list(matrix), program.options)
+            self.assertEqual(["None"], modifier.options)
+            for name, options in matrix.items():
+                with self.subTest(drawer=drawer, program=name):
+                    await program.async_select_option(name)
+                    self.assertEqual(options, modifier.options)
+                    for option in ("None", "Quick", "Sanitize", "Extra Dry"):
+                        if option in options:
+                            await modifier.async_select_option(option)
+                        else:
+                            with self.assertRaises(ServiceValidationError):
+                                await modifier.async_select_option(option)
+            await program.async_select_option("Heavy")
+            await modifier.async_select_option("Sanitize")
+            await delay.async_select_option("No delay")
+            self.assertTrue(save.available)
+            await program.async_select_option("Eco")
+            self.assertIsNone(modifier.current_option)
+            self.assertFalse(save.available)
+
+            save._stage.modifier = DishDrawerModifier.SANITIZE  # pyright: ignore[reportPrivateUsage]
+            with patch.object(DishDrawerController, "apply", new_callable=AsyncMock) as apply:
+                self.assertFalse(save.available)
+                with self.assertRaises(ServiceValidationError):
+                    await save.async_press()
+                apply.assert_not_awaited()
 
     async def test_twelve_hour_delay_is_staged_and_sent_on_save(self) -> None:
         api = self.make_api("DDD195US", {
