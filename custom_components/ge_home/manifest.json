@@ -6,7 +6,7 @@
   "iot_class": "cloud_push",
   "documentation": "https://github.com/tylermsellers/Fisher-Paykel-GE-Home",
   "issue_tracker": "https://github.com/tylermsellers/Fisher-Paykel-GE-Home/issues",
-  "requirements": ["gehomesdk @ https://github.com/tylermsellers/gehome/archive/63fb0d53daed75eb1bb7383a44e60155aeda5229.zip","magicattr==0.1.6"],
+  "requirements": ["gehomesdk @ https://github.com/tylermsellers/gehome/archive/36443438e3311284cc5581aaa70d38de2a63ebb5.zip","magicattr==0.1.6"],
   "codeowners": ["@tylermsellers", "@simbaja"],
-  "version": "2026.12.0+fp.2"
+  "version": "2026.12.0+fp.3"
 }

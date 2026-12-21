@@ -8,7 +8,7 @@ switch an existing installation yet.
 
 The experimental DDD195US controls cover both drawers. Enable Remote on the
 drawer, select a program (Heavy or Medium), modifier
-(None, Extra Dry or Sanitize), and delay (none, one or two hours), then press
+(None, Extra Dry or Sanitize), and delay (none or one to twelve hours), then press
 Save. Selections are
 staged locally; selecting a field does not write to the appliance. Save sends
 the program, modifier, and delay in order because changing the program can
@@ -20,7 +20,8 @@ Upper-drawer Medium, Extra Dry and a one-hour delay were written in a controlled
 test. The user reports the lower mappings have also been verified, but this
 implementation has not independently tested lower-drawer writes, so those
 controls remain experimental. Two-hour delay was observed in Home Assistant
-history, not tested as a write.
+history, not tested as a write. The user reports SmartHQ supports up to twelve
+hours; delay writes above one hour have not been independently tested by this fork.
 
 The custom integration uses a commit-pinned
 [SDK fork](https://github.com/tylermsellers/gehome/tree/dishdrawer-controls)

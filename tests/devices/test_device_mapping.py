@@ -257,6 +257,31 @@ class TestDishDrawerControls(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ServiceValidationError):
             await program.async_select_option("Fast")
 
+    async def test_twelve_hour_delay_is_staged_and_sent_on_save(self) -> None:
+        api = self.make_api("DDD195US", {
+            ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,
+        })
+        entities = api.get_all_entities()
+        selects = {
+            field: next(
+                entity for entity in entities
+                if isinstance(entity, GeDishDrawerSelect)
+                and entity.unique_id.endswith(f"_upper_{field}")
+            )
+            for field in ("program", "modifier", "delay")
+        }
+        save = next(entity for entity in entities if isinstance(entity, GeDishDrawerSaveButton))
+        with patch.object(DishDrawerController, "apply", new_callable=AsyncMock) as apply:
+            await selects["program"].async_select_option("Medium")
+            await selects["modifier"].async_select_option("Extra Dry")
+            await selects["delay"].async_select_option("12 hours")
+            apply.assert_not_awaited()
+            await save.async_press()
+            apply.assert_awaited_once_with(
+                DishDrawerProgram.MEDIUM, DishDrawerModifier.EXTRA_DRY, 12
+            )
+        self.assertNotIn("13 hours", selects["delay"].options)
+
     async def test_remote_off_blocks_selection_and_save(self) -> None:
         api = self.make_api("DDD195US", {
             ErdCode.DISHWASHER_UPPER_USER_SETTING, ErdCode.DISHWASHER_UPPER_UNKNOWN_3222,

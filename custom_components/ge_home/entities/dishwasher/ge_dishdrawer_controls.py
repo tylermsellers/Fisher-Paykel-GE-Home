@@ -25,7 +25,7 @@ _MODIFIERS = {
     "Extra Dry": DishDrawerModifier.EXTRA_DRY,
     "Sanitize": DishDrawerModifier.SANITIZE,
 }
-_DELAYS = {"No delay": 0, "1 hour": 1, "2 hours": 2}
+_DELAYS = {"No delay": 0, "1 hour": 1, **{f"{hours} hours": hours for hours in range(2, 13)}}
 
 
 class _Options(OptionsConverter):
