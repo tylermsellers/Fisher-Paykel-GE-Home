@@ -1,4 +1,4 @@
-# Fisher-Paykal-GE-Home
+# Fisher-Paykel-GE-Home
 
 This repository builds on [simbaja/ha_gehome](https://github.com/simbaja/ha_gehome).
 
@@ -66,7 +66,7 @@ See [Supported Devices & Functions](docs/supported_devices.md) for the full per-
 
 ### Marketplace or HACS
 
-This experimental repository is `https://github.com/tylermsellers/Fisher-Paykal-GE-Home`.
+This experimental repository is `https://github.com/tylermsellers/Fisher-Paykel-GE-Home`.
 Its integration domain is `ge_home`, the same as upstream. Do not install it
 alongside an existing source: Marketplace prevents two repositories from
 owning the same domain, and a safe migration has not yet been established.

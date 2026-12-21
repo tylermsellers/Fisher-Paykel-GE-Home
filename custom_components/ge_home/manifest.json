@@ -4,8 +4,8 @@
   "config_flow": true,
   "integration_type": "hub",
   "iot_class": "cloud_push",
-  "documentation": "https://github.com/tylermsellers/Fisher-Paykal-GE-Home",
-  "issue_tracker": "https://github.com/tylermsellers/Fisher-Paykal-GE-Home/issues",
+  "documentation": "https://github.com/tylermsellers/Fisher-Paykel-GE-Home",
+  "issue_tracker": "https://github.com/tylermsellers/Fisher-Paykel-GE-Home/issues",
   "requirements": ["gehomesdk @ https://github.com/tylermsellers/gehome/archive/63fb0d53daed75eb1bb7383a44e60155aeda5229.zip","magicattr==0.1.6"],
   "codeowners": ["@tylermsellers", "@simbaja"],
   "version": "2026.12.0+fp.2"
